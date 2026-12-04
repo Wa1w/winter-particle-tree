@@ -16,6 +16,7 @@
   let width, height, dpr, scale, rotation = 0, dragging = false, lastPointerX = 0;
   let lightsOn = false, flash = 0, toastTimer, lastFrame = 0;
   let cameraStream, video, hands, gestureRunning = false, handSeen = false;
+  let captureCanvas, captureCtx, gestureStartedAt = 0, firstResultAt = 0, noHandNotice = false;
   let handsAssetRoot = new URL('vendor/mediapipe-hands/', document.baseURI).href;
   let micStream, audioCtx, analyser, timeData, frequencyData, micRunning = false;
   let noiseFloor = .008, highFloor = 10, blowStarted = 0, lastBlow = 0, micReadyAt = 0, micEnergy = 0;
@@ -292,7 +293,7 @@
   }
   function draw(time) {
     requestAnimationFrame(draw);
-    if (time - lastFrame < 30) return;
+    if (time - lastFrame < (width < 700 ? 40 : 30)) return;
     const delta = Math.min(60, time - lastFrame); lastFrame = time;
     ctx.clearRect(0, 0, width, height);
     const centerX = width * (width < 700 ? .5 : .56), centerY = height * .53;
@@ -348,10 +349,19 @@
     }
     handsAssetRoot = assetRoot;
     hands = new window.Hands({ locateFile: file => assetRoot + file });
-    hands.setOptions({ maxNumHands: 1, modelComplexity: 0, minDetectionConfidence: .55, minTrackingConfidence: .5 });
+    hands.setOptions({ maxNumHands: 1, modelComplexity: 0, minDetectionConfidence: .35, minTrackingConfidence: .4 });
+    captureCanvas = document.createElement('canvas');
+    captureCanvas.width = 320; captureCanvas.height = 240;
+    captureCtx = captureCanvas.getContext('2d');
     hands.onResults(result => {
+      if (!gestureRunning) return;
+      if (!firstResultAt) {
+        firstResultAt = performance.now();
+        gestureBtn.innerHTML = '<span class="icon">✋</span>关闭手势';
+      }
       const hand = result.multiHandLandmarks?.[0];
       if (hand) {
+        gestureBtn.classList.remove('tracking'); gestureBtn.classList.add('seeing');
         const thumb = hand[4], finger = hand[8], wrist = hand[0], knuckle = hand[9];
         const x = (1 - (thumb.x + finger.x) * .5) * width;
         const y = (thumb.y + finger.y) * .5 * height;
@@ -396,30 +406,52 @@
         }
         handPinching = pinching;
       } else {
+        gestureBtn.classList.remove('seeing'); gestureBtn.classList.add('tracking');
         handPinching = false; grabbedPhoto = null;
         handCursor.classList.remove('visible', 'pinching');
         if (handSeen) { handSeen = false; status('摄像头已连接 · 请将手掌放在镜头前', true); }
+        if (!noHandNotice && performance.now() - firstResultAt > 7000) {
+          noHandNotice = true;
+          notify('未识别到手掌，应用内浏览器可尝试在系统浏览器打开');
+        }
       }
     });
-    gestureRunning = true; handSeen = false; handPinching = false;
-    gestureBtn.innerHTML = '<span class="icon">✋</span>关闭手势'; gestureBtn.classList.add('active');
+    gestureRunning = true; handSeen = false; handPinching = false; noHandNotice = false; firstResultAt = 0;
+    gestureStartedAt = performance.now();
+    gestureBtn.innerHTML = '<span class="icon">…</span>识别中'; gestureBtn.classList.add('active', 'tracking');
     status('摄像头已连接 · 请将手掌放在镜头前', true);
     notify('捏合或握拳抓取，手掌前后移动可缩放');
     const detect = async () => {
       if (!gestureRunning) return;
-      try { if (video.readyState >= 2) await hands.send({ image: video }); }
-      catch (error) { console.error(error); status('手势识别中断，请重新开启', false); stopGesture(); return; }
+      try {
+        if (video.readyState >= 2 && video.videoWidth > 0) {
+          captureCtx.drawImage(video, 0, 0, captureCanvas.width, captureCanvas.height);
+          let timer;
+          try {
+            await Promise.race([
+              hands.send({ image: captureCanvas }),
+              new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('手势模型无响应，请在系统浏览器打开')), firstResultAt ? 12000 : 45000); })
+            ]);
+          } finally { clearTimeout(timer); }
+        } else if (performance.now() - gestureStartedAt > 8000) {
+          throw new Error('摄像头没有画面，请在系统浏览器打开');
+        }
+      } catch (error) {
+        console.error(error); status('手势识别中断，请重新开启', false);
+        notify(error.message || '手势识别中断，请重新开启'); stopGesture(); return;
+      }
       if (gestureRunning) setTimeout(detect, 75);
     };
     detect();
   }
   function stopGesture() {
-    gestureRunning = false; handSeen = false; handPinching = false; grabbedPhoto = null;
+    gestureRunning = false; handSeen = false; handPinching = false; grabbedPhoto = null; firstResultAt = 0;
+    captureCanvas = null; captureCtx = null;
     handCursor.classList.remove('visible', 'pinching');
     cameraStream?.getTracks().forEach(track => track.stop()); cameraStream = null;
     if (video) { video.srcObject = null; video.remove(); video = null; }
     hands?.close(); hands = null;
-    gestureBtn.innerHTML = '<span class="icon">✋</span>开启手势'; gestureBtn.classList.remove('active');
+    gestureBtn.innerHTML = '<span class="icon">✋</span>开启手势'; gestureBtn.classList.remove('active', 'tracking', 'seeing');
     gestureBtn.disabled = false;
   }
   gestureBtn.onclick = async () => {

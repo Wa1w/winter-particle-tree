@@ -40,6 +40,9 @@
     .controls { position:fixed;z-index:3;bottom:35px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:9px;background:rgba(10,22,18,.66);border:1px solid var(--line);border-radius:40px;backdrop-filter:blur(18px);box-shadow:0 10px 50px #0003;white-space:nowrap }
     button { font:inherit;color:inherit;cursor:pointer }
     .control { border:0;background:transparent;color:#c0c7bd;padding:11px 15px;border-radius:25px;font-size:11px;letter-spacing:.06em;transition:.25s;display:flex;gap:9px;align-items:center }
+    #gestureBtn { position:relative }
+    #gestureBtn.tracking::after, #gestureBtn.seeing::after { content:'';position:absolute;top:5px;right:5px;width:5px;height:5px;border-radius:50%;background:#e6c68b;box-shadow:0 0 7px #e6c68b }
+    #gestureBtn.seeing::after { background:#aee4af;box-shadow:0 0 8px #aee4af }
     .control:hover { background:#ffffff0e;color:#fff }
     .control.primary { background:#d7c18e;color:#18211b;padding-inline:20px;font-weight:600 }
     .control.primary:hover { background:#ead6a6 }
@@ -71,6 +74,6 @@
   </nav>
   <div id="toast"></div>
   <script src="./photo-manifest.js"></script>
-  <script src="./app.js?v=2"></script>
+  <script src="./app.js?v=3"></script>
 </body>
 </html>
