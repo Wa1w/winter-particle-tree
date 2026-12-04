@@ -69,14 +69,27 @@
 
   function closePhoto() {
     if (!focusedPhoto) return;
+    focusedPhoto.fullImage?.remove(); focusedPhoto.fullImage = null;
     focusedPhoto.card.classList.remove('focused');
     focusedPhoto = null; grabbedPhoto = null; photoPointer = null;
     photoClose.classList.remove('visible');
     status('照片继续围绕圣诞树旋转', gestureRunning || micRunning);
   }
   function focusPhoto(photo, x = width * .5, y = height * .48) {
-    if (focusedPhoto && focusedPhoto !== photo) focusedPhoto.card.classList.remove('focused');
+    if (focusedPhoto && focusedPhoto !== photo) {
+      focusedPhoto.fullImage?.remove(); focusedPhoto.fullImage = null;
+      focusedPhoto.card.classList.remove('focused');
+    }
     focusedPhoto = photo; photo.x = x; photo.y = y; photo.zoom = Math.max(photo.zoom || 1, 5);
+    if (!photo.fullImage && !photo.loadingFull) {
+      const fullImage = new Image();
+      fullImage.className = 'full-image'; fullImage.alt = '';
+      photo.loadingFull = fullImage;
+      fullImage.src = photo.src;
+      fullImage.decode().then(() => {
+        if (focusedPhoto === photo) { photo.fullImage = fullImage; photo.card.appendChild(fullImage); }
+      }).catch(console.error).finally(() => { photo.loadingFull = null; });
+    }
     photo.card.classList.add('focused'); photoClose.classList.add('visible');
     status('照片已抓取 · 前后移动手掌缩放', gestureRunning || micRunning);
   }
@@ -85,7 +98,7 @@
     card.type = 'button'; card.className = 'photo-card';
     card.setAttribute('aria-label', `查看照片 ${photos.length + 1}`);
     const image = document.createElement('img'); image.alt = record.name || '圣诞树照片';
-    image.loading = 'lazy'; image.decoding = 'async'; image.src = record.src;
+    image.loading = 'eager'; image.decoding = 'async';
     card.appendChild(image); photoFront.appendChild(card);
     const photo = { ...record, card, image, x: width * .5, y: height * .48, zoom: 5, orbitX: 0, orbitY: 0 };
     photos.push(photo);
@@ -108,7 +121,7 @@
       photo.zoom = clamp(photo.zoom + (event.deltaY < 0 ? .5 : -.5), 2.5, 10);
     }, { passive: false });
   }
-  (window.PHOTO_FILES || []).forEach(name => addPhoto({ name, src: `./photo-assets/${encodeURIComponent(name)}` }));
+  (window.PHOTO_FILES || []).forEach(name => addPhoto({ name, src: `./photo-assets/${encodeURIComponent(name)}`, thumbSrc: `./photo-thumbs/${encodeURIComponent(name)}` }));
   photoClose.onclick = closePhoto;
   function renderPhotos(time) {
     const count = photos.length;
@@ -120,6 +133,7 @@
       const visible = slot < visibleCount || photo === focusedPhoto;
       photo.card.classList.toggle('out-of-orbit', !visible);
       if (!visible) return;
+      if (!photo.image.hasAttribute('src')) photo.image.src = photo.thumbSrc;
       if (photo === focusedPhoto) {
         if (photo.card.parentElement !== photoFront) photoFront.appendChild(photo.card);
         const topClearance = width < 700 ? 126 : 90;
@@ -315,7 +329,10 @@
   async function startGesture() {
     if (!navigator.mediaDevices?.getUserMedia) throw new Error('此浏览器不支持摄像头访问');
     cameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
-    video = document.createElement('video'); video.autoplay = true; video.muted = true; video.playsInline = true;
+    video = document.createElement('video'); video.className = 'camera-source';
+    video.autoplay = true; video.muted = true; video.playsInline = true;
+    video.setAttribute('playsinline', ''); video.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(video);
     video.srcObject = cameraStream; await video.play();
     let assetRoot = handsAssetRoot;
     if (!window.Hands) {
@@ -340,8 +357,10 @@
         const y = (thumb.y + finger.y) * .5 * height;
         const palm = Math.hypot(wrist.x - knuckle.x, wrist.y - knuckle.y);
         const pinch = Math.hypot(thumb.x - finger.x, thumb.y - finger.y);
-        const threshold = clamp(palm * .48, .042, .11);
-        const pinching = pinch < threshold * (handPinching ? 1.35 : 1);
+        const threshold = clamp(palm * .68, .055, .15);
+        const curledFingers = [[8, 5], [12, 9], [16, 13], [20, 17]].filter(([tip, base]) =>
+          Math.hypot(hand[tip].x - hand[base].x, hand[tip].y - hand[base].y) < palm * .72).length;
+        const pinching = pinch < threshold * (handPinching ? 1.35 : 1) || curledFingers >= 3;
         handCursor.style.left = x + 'px'; handCursor.style.top = y + 'px';
         handCursor.classList.add('visible'); handCursor.classList.toggle('pinching', pinching);
         if (!handSeen) { handSeen = true; status('已识别手掌 · 捏合照片来抓取', true); }
@@ -350,17 +369,20 @@
           if (focusedPhoto && x >= closeRect.left - 25 && x <= closeRect.right + 25 && y >= closeRect.top - 25 && y <= closeRect.bottom + 25) {
             closePhoto();
           } else {
-            let nearest = null, nearestDistance = width < 700 ? 48 : 62;
-            for (const photo of photos) {
-              if (photo.card.parentElement !== photoFront || photo.card.classList.contains('out-of-orbit')) continue;
-              const rect = photo.card.getBoundingClientRect();
-              const distance = Math.hypot(x - (rect.left + rect.width / 2), y - (rect.top + rect.height / 2));
-              if (distance < nearestDistance) { nearest = photo; nearestDistance = distance; }
+            let nearest = focusedPhoto;
+            if (!nearest) {
+              let nearestDistance = Infinity;
+              for (const photo of photos) {
+                if (photo.card.parentElement !== photoFront || photo.card.classList.contains('out-of-orbit')) continue;
+                const rect = photo.card.getBoundingClientRect();
+                const distance = Math.hypot(x - (rect.left + rect.width / 2), y - (rect.top + rect.height / 2));
+                if (distance < nearestDistance) { nearest = photo; nearestDistance = distance; }
+              }
             }
             if (nearest) {
               focusPhoto(nearest, x, y); grabbedPhoto = nearest; grabPalm = Math.max(.01, palm); grabZoom = nearest.zoom;
               status('抓取成功 · 手掌前后移动缩放', true);
-            } else if (!photos.length) notify('先添加照片，再用捏合手势抓取');
+            }
           }
         }
         if (pinching && grabbedPhoto) {
@@ -382,7 +404,7 @@
     gestureRunning = true; handSeen = false; handPinching = false;
     gestureBtn.innerHTML = '<span class="icon">✋</span>关闭手势'; gestureBtn.classList.add('active');
     status('摄像头已连接 · 请将手掌放在镜头前', true);
-    notify('捏合抓取照片，手掌前后移动可缩放');
+    notify('捏合或握拳抓取，手掌前后移动可缩放');
     const detect = async () => {
       if (!gestureRunning) return;
       try { if (video.readyState >= 2) await hands.send({ image: video }); }
@@ -395,7 +417,7 @@
     gestureRunning = false; handSeen = false; handPinching = false; grabbedPhoto = null;
     handCursor.classList.remove('visible', 'pinching');
     cameraStream?.getTracks().forEach(track => track.stop()); cameraStream = null;
-    if (video) { video.srcObject = null; video = null; }
+    if (video) { video.srcObject = null; video.remove(); video = null; }
     hands?.close(); hands = null;
     gestureBtn.innerHTML = '<span class="icon">✋</span>开启手势'; gestureBtn.classList.remove('active');
     gestureBtn.disabled = false;
