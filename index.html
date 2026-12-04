@@ -1,22 +1,381 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="theme-color" content="#07110f"><title>冬日有光 · 粒子圣诞树</title><style>
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:radial-gradient(ellipse at 52% 53%,#173329,#091713 55%,#050c0a);color:#f2eddf;font-family:Georgia,'Microsoft YaHei',sans-serif}#stage,canvas{position:absolute;inset:0;width:100%;height:100%}canvas{touch-action:none}.head{position:fixed;z-index:2;top:24px;left:30px;right:30px;display:flex;justify-content:space-between;color:#c8c4b4;font-size:11px;letter-spacing:.2em}.title{position:fixed;z-index:2;top:15%;left:8%;pointer-events:none}.eyebrow{color:#d1b47b;font-size:10px;letter-spacing:.28em;margin:0 0 14px}h1{font-weight:400;font-size:clamp(36px,5vw,64px);letter-spacing:.16em;margin:0}.sub{font-size:12px;letter-spacing:.15em;color:#b0b9ac;margin-top:12px}.note{position:fixed;right:6%;top:44%;z-index:2;text-align:right;color:#a9b3a7;font-size:11px;line-height:2}.note b{color:#eadbb9;font-weight:500}.dock{position:fixed;z-index:4;bottom:24px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:4px;padding:7px;border:1px solid #ffffff24;border-radius:40px;background:#07130fdb;backdrop-filter:blur(12px);white-space:nowrap}button{border:0;background:transparent;color:#e5e3d7;padding:12px 14px;border-radius:30px;font:inherit;font-size:11px;cursor:pointer}.main{background:#dbc590;color:#1b251d;font-weight:600}.on{color:#f4d38d!important}.sep{height:22px;width:1px;background:#ffffff25}.status,.hint{position:fixed;z-index:2;color:#94a093;font-size:10px;letter-spacing:.08em}.status{left:28px;bottom:34px}.hint{left:50%;bottom:84px;transform:translateX(-50%);white-space:nowrap}#toast{position:fixed;z-index:5;top:72px;left:50%;transform:translateX(-50%);opacity:0;background:#12241de8;border:1px solid #ffffff22;border-radius:30px;padding:10px 16px;font-size:11px;transition:.2s;pointer-events:none}#toast.show{opacity:1}@media(max-width:700px){.head{top:17px;left:18px;right:18px;font-size:9px}.title{top:12%;left:7%}h1{font-size:34px}.eyebrow{font-size:9px;margin-bottom:8px}.sub{font-size:10px;margin-top:8px}.note{display:none}.dock{bottom:20px;width:calc(100% - 24px);justify-content:space-around;gap:0;padding:5px}.dock button{font-size:10px;padding:11px 7px}.status{left:15px;bottom:100px;font-size:9px}.hint{bottom:78px;font-size:8px}.head span:last-child{display:none}}@media(max-width:370px){.dock button{font-size:9px;padding-inline:4px}.hint{font-size:7px}}
-</style></head><body><div id="stage"></div><div class="head"><span>✳ &nbsp; WINTER ATELIER</span><span>A LITTLE WINTER MAGIC</span></div><section class="title"><p class="eyebrow">A QUIET KIND OF WONDER</p><h1>冬日有光</h1><div class="sub">让每一次呼吸，都成为魔法</div></section><aside class="note"><b>✦ &nbsp;THE TREE</b><br>星尘与微光汇成一棵树<br>挥手转动 · 吹气点亮</aside><div class="status">● &nbsp;拖动旋转 · 开启手势或麦克风以互动</div><div class="hint">手机可触摸拖动 · 手势与吹气需 HTTPS 并允许权限</div><nav class="dock"><button id="hand">✋ 手势旋转</button><i class="sep"></i><button id="mic">◖ 吹气开灯</button><i class="sep"></i><button class="main" id="lights">✧ 点亮灯光</button></nav><div id="toast"></div><script>
-(function(){
-var host=document.getElementById('stage'),c=document.createElement('canvas'),x=c.getContext('2d');host.appendChild(c);
-var W=0,H=0,D=1,S=1,angle=0,lit=false,drag=false,lastX=0,handX=null,handLock=false,mobile=false;
-function size(){W=innerWidth;H=innerHeight;mobile=W<700;D=Math.min(devicePixelRatio||1,mobile?1.3:1.6);c.width=Math.round(W*D);c.height=Math.round(H*D);S=Math.min(W/650,H/720)*(mobile?.64:.82);x.setTransform(D,0,0,D,0,0)}addEventListener('resize',size);size();
-function rand(a,b){return a+Math.random()*(b-a)}
-var dots=Array.from({length:390},function(){return{t:Math.sqrt(Math.random()),a:rand(0,6.283),z:rand(-1,1),j:rand(-.035,.035),s:rand(.8,1.7),p:rand(0,6.28)}}),snow=Array.from({length:65},function(){return{x:Math.random(),y:Math.random(),r:rand(.6,1.5),v:rand(.00008,.00022)}}),bulbs=Array.from({length:30},function(_,i){return{t:.1+i/30*.8,p:rand(0,6.28),col:['#ffd98e','#f29b78','#b0d8b4'][i%3]}});
-function point(a,b,z){var rx=a*Math.cos(angle)-z*Math.sin(angle),rz=a*Math.sin(angle)+z*Math.cos(angle);return{x:W*(mobile?.5:.53)+rx*S*175,y:H*(mobile?.59:.55)-b*S*175+rz*S*22}}
-var toast=document.getElementById('toast'),lightBtn=document.getElementById('lights');function say(s){toast.textContent=s;toast.classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(function(){toast.classList.remove('show')},2100)}function setLight(v){lit=v;lightBtn.textContent=v?'✦ 熄灭灯光':'✧ 点亮灯光';lightBtn.classList.toggle('on',v)}lightBtn.onclick=function(){setLight(!lit);say(lit?'灯光亮起 ✨':'灯光熄灭')};
-c.onpointerdown=function(e){drag=true;lastX=e.clientX;c.setPointerCapture(e.pointerId)};c.onpointermove=function(e){if(drag&&!handLock){angle+=(e.clientX-lastX)*.008;lastX=e.clientX}};c.onpointerup=c.onpointercancel=function(){drag=false};addEventListener('keydown',function(e){if(e.key==='ArrowLeft')angle-=.12;if(e.key==='ArrowRight')angle+=.12;if(e.code==='Space'){e.preventDefault();setLight(!lit)}});
-var prev=0;function draw(t){requestAnimationFrame(draw);if(t-prev<32)return;prev=t;x.clearRect(0,0,W,H);var cx=W*(mobile?.5:.53),cy=H*(mobile?.59:.55),g=x.createRadialGradient(cx,cy,5,cx,cy,Math.min(W,H)*.34);g.addColorStop(0,'rgba(95,165,116,.15)');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,W,H);x.beginPath();x.ellipse(cx,cy+2.35*S*175,110*S,13*S,0,0,6.283);x.fillStyle='rgba(170,207,157,.11)';x.fill();
-for(var i=0;i<dots.length;i++){var p=dots[i],a=p.a+angle*.04,r=(1-p.t)*1.43+p.j,q=point(Math.cos(a)*r,p.t*4.6-2.3,Math.sin(a)*r+p.z*.07),z=p.s*S*(.7+(1-p.t)*.4);x.fillStyle=p.t>.91?'rgba(244,220,174,.72)':p.z>0?'rgba(128,184,138,.72)':'rgba(48,112,83,.64)';x.fillRect(q.x-z/2,q.y-z/2,z,z)}
-for(var tier=0;tier<6;tier++){var u=tier/6,y=1.78-u*3.48,r=(1-u)*1.31+.055;x.beginPath();var q=point(0,y+.48,0);x.moveTo(q.x,q.y);q=point(-r,y-.12,0);x.lineTo(q.x,q.y);for(var j=0;j<=16;j++){var v=j/16;q=point(-r+v*r*2,y-.12+.12*Math.sin(v*25.13),0);x.lineTo(q.x,q.y)}q=point(0,y+.48,0);x.lineTo(q.x,q.y);x.closePath();x.fillStyle=tier%2?'rgba(34,86,62,.34)':'rgba(65,123,78,.32)';x.fill();x.strokeStyle='rgba(170,205,151,.25)';x.lineWidth=Math.max(.8,S*1.2);x.stroke()}
-x.beginPath();for(var k=0;k<=220;k++){var f=k/220,a=f*47.12+angle*.04,r=(1-f)*1.4+.02,q=point(Math.cos(a)*r,f*4.36-2.22,Math.sin(a)*r);if(k)x.lineTo(q.x,q.y);else x.moveTo(q.x,q.y)}x.strokeStyle='rgba(224,196,134,.5)';x.lineWidth=Math.max(.7,S*.8);x.stroke();
-bulbs.forEach(function(b,i){var a=b.t*47.12+angle*.04,r=(1-b.t)*1.38+.04,q=point(Math.cos(a)*r,b.t*4.36-2.22,Math.sin(a)*r),glow=lit?.65+.25*Math.sin(t*.004+b.p):0;x.beginPath();x.arc(q.x,q.y,(2.4+glow*2)*S,0,6.283);x.fillStyle=glow?b.col:['#d5be91','#82b89b','#bd806c'][i%3];x.fill()});
-var star=point(0,2.5,0);x.save();x.translate(star.x,star.y);x.rotate(t*.0003);x.scale(S,S);x.beginPath();for(var n=0;n<10;n++){var sa=-Math.PI/2+n*Math.PI/5,sr=n%2?10:23;if(n)x.lineTo(Math.cos(sa)*sr,Math.sin(sa)*sr);else x.moveTo(Math.cos(sa)*sr,Math.sin(sa)*sr)}x.closePath();x.fillStyle='#ffe6aa';x.shadowColor='#ffdc96';x.shadowBlur=12;x.fill();x.restore();x.shadowBlur=0;snow.forEach(function(s){s.y+=s.v;if(s.y>1)s.y=-.02;x.beginPath();x.arc(s.x*W,s.y*H,s.r,0,6.283);x.fillStyle='rgba(235,238,226,.55)';x.fill()})}requestAnimationFrame(draw);
-document.getElementById('hand').onclick=async function(){var b=this;b.disabled=true;b.textContent='正在启动…';try{var stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:480,height:360}}),video=document.createElement('video');video.srcObject=stream;video.playsInline=true;await video.play();var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js';document.head.appendChild(s);await new Promise(function(ok,no){s.onload=ok;s.onerror=no});var hands=new Hands({locateFile:function(f){return'https://cdn.jsdelivr.net/npm/@mediapipe/hands/'+f}});hands.setOptions({maxNumHands:1,modelComplexity:0,minDetectionConfidence:.6,minTrackingConfidence:.5});hands.onResults(function(res){var h=res.multiHandLandmarks&&res.multiHandLandmarks[0];if(h){var xx=h[9].x;if(handX!==null)angle+=(handX-xx)*5;handX=xx;handLock=true}else{handX=null;handLock=false}});async function detect(){if(video.readyState>=2)await hands.send({image:video});setTimeout(detect,110)}detect();b.textContent='✋ 手势已开启';b.classList.add('on');say('左右移动手掌转动圣诞树')}catch(e){b.disabled=false;b.textContent='✋ 手势旋转';say('请允许摄像头，并保持网络连接')}};
-var analyser,data,blowAt=0,noise=0;document.getElementById('mic').onclick=async function(){var b=this;b.disabled=true;try{var stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}}),ac=new(window.AudioContext||window.webkitAudioContext)();analyser=ac.createAnalyser();analyser.fftSize=512;ac.createMediaStreamSource(stream).connect(analyser);data=new Uint8Array(analyser.fftSize);b.textContent='◖ 吹气已开启';b.classList.add('on');say('轻轻吹气切换灯光');listen()}catch(e){b.disabled=false;b.textContent='◖ 吹气开灯';say('请允许麦克风使用')}};function listen(){requestAnimationFrame(listen);if(!analyser)return;analyser.getByteTimeDomainData(data);var sum=0;for(var i=0;i<data.length;i++){var d=(data[i]-128)/128;sum+=d*d}var level=Math.sqrt(sum/data.length),now=performance.now();if(now-blowAt>1300&&level>Math.max(.13,noise*2.7)){setLight(!lit);say(lit?'吹气点亮了灯 ✨':'灯光随风熄灭');blowAt=now}else noise=noise*.985+level*.015}
-})();</script></body></html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#06100e" />
+  <title>冬日粒子 · 圣诞树</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Noto+Serif+SC:wght@400;500;600&display=swap');
+    :root { color-scheme: dark; --cream:#f4eddd; --muted:#a8afa5; --gold:#e6c68b; --line:rgba(235,230,207,.15); }
+    * { box-sizing:border-box }
+    html,body { margin:0;width:100%;height:100%;min-height:100%;overflow:hidden;background:#07110f;color:var(--cream);font-family:'DM Sans','Noto Serif SC',sans-serif;overscroll-behavior:none }
+    body { background:radial-gradient(ellipse at 53% 46%,#183129 0%,#0b1a16 39%,#07110f 75%) }
+    #scene { position:absolute;inset:0 }
+    canvas { display:block;width:100%;height:100%;touch-action:none }
+    .grain { pointer-events:none;position:fixed;inset:0;opacity:.045;background:radial-gradient(ellipse at center,transparent 35%,#000 100%) }
+    .top { position:fixed;z-index:2;top:0;left:0;right:0;padding:28px 42px;display:flex;justify-content:space-between;align-items:center }
+    .brand { font-size:11px;letter-spacing:.24em;text-transform:uppercase;color:#d7d2c3;display:flex;gap:12px;align-items:center }
+    .brand-mark { width:23px;height:23px;border:1px solid #82937d;border-radius:50%;display:grid;place-items:center;color:var(--gold);font-size:12px }
+    .year { font-size:10px;letter-spacing:.21em;color:#89948a }
+    .hero { position:fixed;z-index:1;top:16%;left:8%;pointer-events:none }
+    .eyebrow { font-size:10px;letter-spacing:.32em;text-transform:uppercase;color:#c1aa7e;margin:0 0 18px }
+    h1 { font-family:'Noto Serif SC',serif;font-weight:400;font-size:clamp(34px,5vw,62px);letter-spacing:.16em;line-height:1.25;margin:0;color:#f0eadb }
+    .subtitle { margin:15px 0 0;color:#aeb8ac;font-size:12px;letter-spacing:.2em }
+    .side-note { position:fixed;z-index:2;right:5.2%;top:43%;text-align:right;color:#99a69a;font-size:10px;letter-spacing:.15em;line-height:2.2 }
+    .side-note strong { font-weight:500;color:#e2d5b7;display:block;font-size:11px }
+    .controls { position:fixed;z-index:3;bottom:35px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:9px;background:rgba(10,22,18,.66);border:1px solid var(--line);border-radius:40px;backdrop-filter:blur(18px);box-shadow:0 10px 50px #0003;white-space:nowrap }
+    button { font:inherit;color:inherit;cursor:pointer }
+    .control { border:0;background:transparent;color:#c0c7bd;padding:11px 15px;border-radius:25px;font-size:11px;letter-spacing:.06em;transition:.25s;display:flex;gap:9px;align-items:center }
+    .control:hover { background:#ffffff0e;color:#fff }
+    .control.primary { background:#d7c18e;color:#18211b;padding-inline:20px;font-weight:600 }
+    .control.primary:hover { background:#ead6a6 }
+    .control.active { color:#e9ce91 }
+    .icon { font-size:15px;line-height:1 }
+    .divider { width:1px;height:23px;background:var(--line) }
+    .hint { position:fixed;bottom:102px;left:50%;transform:translateX(-50%);color:#849287;font-size:10px;letter-spacing:.13em;white-space:nowrap }
+    .status { position:fixed;z-index:2;left:42px;bottom:39px;color:#aebbad;font-size:10px;letter-spacing:.1em;display:flex;align-items:center;gap:9px;max-width:240px;line-height:1.5 }
+    .dot { width:6px;height:6px;border-radius:50%;background:#68756c;box-shadow:0 0 10px currentColor }
+    .status.live .dot { background:#b6dba8;color:#b6dba8 }
+    .sound { position:fixed;right:42px;bottom:39px;color:#bba983;font-size:9px;letter-spacing:.14em }
+    .camera-preview { position:fixed;z-index:2;right:40px;top:105px;width:128px;height:96px;object-fit:cover;transform:scaleX(-1);border:1px solid #d8c38a77;border-radius:12px;box-shadow:0 12px 32px #0009;opacity:0;pointer-events:none;transition:opacity .3s }
+    .camera-preview.visible { opacity:.78 }
+    .control.active { background:rgba(224,195,123,.15);color:#ffe2a1 }
+    .control.primary.active { background:#e7cb8c;color:#18211b }
+    #toast { position:fixed;z-index:5;left:50%;top:82px;transform:translate(-50%,-10px);padding:10px 16px;border:1px solid var(--line);border-radius:24px;background:#10221ddf;color:#e6dfce;font-size:11px;opacity:0;transition:.3s;pointer-events:none }
+    #toast.show { opacity:1;transform:translate(-50%,0) }
+    @media(max-width:700px) { .top{padding:18px 20px}.brand{font-size:9px;letter-spacing:.18em}.hero{top:8%;left:7%}h1{font-size:30px}.eyebrow{font-size:9px;margin-bottom:8px}.subtitle{margin-top:7px;font-size:10px}.side-note{display:none}.status{left:auto;right:16px;top:148px;bottom:auto;font-size:9px;max-width:135px;padding:7px 9px;background:#071510bb;border:1px solid #ffffff18;border-radius:6px}.sound{display:none}.camera-preview{right:16px;top:74px;width:88px;height:66px}.controls{bottom:22px;gap:0;padding:5px;width:calc(100% - 28px);max-width:410px;justify-content:space-around}.control{padding:11px 8px;font-size:10px;gap:5px}.control.primary{padding-inline:10px}.hint{display:none}.year{display:none} }
+    @media(max-width:380px) { .status{bottom:100px}.sound{display:none}.control{font-size:9px;padding-inline:5px}.hint{font-size:8px} }
+  </style>
+</head>
+<body>
+  <div id="scene"></div><div class="grain"></div>
+  <header class="top"><div class="brand"><span class="brand-mark">✳</span> WINTER ATELIER</div><div class="year">A LITTLE WINTER MAGIC&nbsp; · &nbsp;2025</div></header>
+  <section class="hero"><p class="eyebrow">A quiet kind of wonder</p><h1>冬日有光</h1><p class="subtitle">让每一次呼吸，都成为魔法</p></section>
+  <aside class="side-note"><strong>✦ &nbsp;THE TREE</strong>由星尘与微光构成<br>轻轻挥手，转动它的方向</aside>
+  <div class="status" id="status"><i class="dot"></i><span id="statusText">拖动树可旋转 · 可开启手势和吹气</span></div>
+  <div class="sound">SOUND ON&nbsp; · &nbsp;BLOW TO GLOW</div>
+  <div class="hint">拖动旋转 · 移动手掌旋转 · 对麦克风吹气切换灯光</div>
+  <nav class="controls">
+    <button class="control" id="gestureBtn"><span class="icon">✋</span>开启手势</button>
+    <span class="divider"></span>
+    <button class="control" id="micBtn"><span class="icon">◖</span>开启吹气</button>
+    <span class="divider"></span>
+    <button class="control primary" id="lightsBtn"><span class="icon">✧</span>点亮灯光</button>
+  </nav>
+  <div id="toast"></div>
+  <script>
+(() => {
+  'use strict';
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d', { alpha: true });
+  document.querySelector('#scene').appendChild(canvas);
+  const $ = selector => document.querySelector(selector);
+  const gestureBtn = $('#gestureBtn');
+  const micBtn = $('#micBtn');
+  const lightsBtn = $('#lightsBtn');
+  const soundLabel = $('.sound');
+  let width, height, dpr, scale, rotation = 0, dragging = false, lastPointerX = 0;
+  let lightsOn = true, flash = 0, toastTimer, lastFrame = 0;
+  let cameraStream, video, hands, gestureRunning = false, handX = null, handSeen = false;
+  let micStream, audioCtx, analyser, timeData, frequencyData, micRunning = false;
+  let noiseFloor = .008, highFloor = 10, blowFrames = 0, lastBlow = 0;
+
+  const random = (min, max) => min + Math.random() * (max - min);
+  const snow = Array.from({ length: 85 }, () => ({ x: Math.random(), y: Math.random(), r: random(.5, 1.8), speed: random(.000018, .00006), drift: random(-.000014, .000014) }));
+  const needles = Array.from({ length: 950 }, () => {
+    const u = Math.random() ** .7;
+    const angle = Math.random() * Math.PI * 2;
+    return { x: Math.cos(angle) * (1 - u) * random(.55, 1.5), y: -2.14 + u * 4.24, z: Math.sin(angle) * (1 - u) * random(.55, 1.5), size: random(.7, 2), phase: random(0, 7) };
+  });
+  const ornaments = Array.from({ length: 54 }, (_, i) => {
+    const u = .10 + (i / 54) * .82;
+    const angle = u * Math.PI * 15 + .2;
+    const radius = (1 - u) * 1.45;
+    return { x: Math.cos(angle) * radius, y: -2.18 + u * 4.35, z: Math.sin(angle) * radius, phase: random(0, 6.28), color: ['#ffd78a', '#fff2c4', '#ff9b82', '#b9e8d0'][i % 4] };
+  });
+
+  function resize() {
+    width = innerWidth; height = innerHeight;
+    dpr = Math.min(devicePixelRatio || 1, 1.8);
+    canvas.width = Math.round(width * dpr); canvas.height = Math.round(height * dpr);
+    canvas.style.width = width + 'px'; canvas.style.height = height + 'px';
+    scale = Math.min(width / 760, height / 740) * (width < 700 ? .77 : .65);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  addEventListener('resize', resize); resize();
+
+  function notify(message) {
+    const toast = $('#toast'); toast.textContent = message; toast.classList.add('show');
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => toast.classList.remove('show'), 2600);
+  }
+  function status(message, live = false) {
+    $('#statusText').textContent = message; $('#status').classList.toggle('live', live);
+  }
+  function setLights(on, source = '') {
+    lightsOn = on; flash = on ? 1 : 0;
+    lightsBtn.innerHTML = `<span class="icon">${on ? '✦' : '✧'}</span>${on ? '熄灭灯光' : '点亮灯光'}`;
+    lightsBtn.classList.toggle('active', on);
+    lightsBtn.setAttribute('aria-pressed', String(on));
+    if (source) notify(source + (on ? '点亮了灯光 ✨' : '熄灭了灯光'));
+  }
+  lightsBtn.onclick = () => setLights(!lightsOn, '手动');
+  setLights(true);
+
+  canvas.addEventListener('pointerdown', event => {
+    dragging = true; lastPointerX = event.clientX; canvas.setPointerCapture(event.pointerId);
+  });
+  canvas.addEventListener('pointermove', event => {
+    if (dragging) { rotation += (event.clientX - lastPointerX) * .009; lastPointerX = event.clientX; }
+  });
+  canvas.addEventListener('pointerup', () => dragging = false);
+  canvas.addEventListener('pointercancel', () => dragging = false);
+  addEventListener('keydown', event => {
+    if (event.key === 'ArrowLeft') rotation -= .15;
+    if (event.key === 'ArrowRight') rotation += .15;
+    if (event.code === 'Space' && event.target.tagName !== 'BUTTON') { event.preventDefault(); setLights(!lightsOn); }
+  });
+
+  function project(x, y, z) {
+    const sine = Math.sin(rotation), cosine = Math.cos(rotation);
+    const rx = x * cosine - z * sine, rz = x * sine + z * cosine;
+    return { x: width * (width < 700 ? .5 : .56) + rx * scale * 156,
+      y: height * (width < 700 ? .55 : .50) - y * scale * 156 + rz * scale * 17, z: rz };
+  }
+  function glow(x, y, radius, color, alpha) {
+    const gradient = ctx.createRadialGradient(x, y, 0, x, y, radius);
+    gradient.addColorStop(0, color.replace('ALPHA', String(alpha)));
+    gradient.addColorStop(.28, color.replace('ALPHA', String(alpha * .25)));
+    gradient.addColorStop(1, color.replace('ALPHA', '0'));
+    ctx.fillStyle = gradient; ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+  }
+  function drawBranch(x, y, z, radius, angle, tier) {
+    const start = project(x, y + .12, z);
+    const mid = project(x + Math.cos(angle) * radius * .57, y - .03, z + Math.sin(angle) * radius * .57);
+    const tip = project(x + Math.cos(angle) * radius, y - .29 - radius * .10, z + Math.sin(angle) * radius);
+    const spread = Math.max(4, (15 - tier * .65) * scale);
+    const light = Math.max(0, (mid.z + 1.6) / 3.2);
+    ctx.beginPath(); ctx.moveTo(start.x, start.y);
+    ctx.quadraticCurveTo(mid.x - spread, mid.y - spread * .8, tip.x, tip.y);
+    ctx.quadraticCurveTo(mid.x + spread * .55, mid.y + spread * 1.55, start.x, start.y + spread * .75);
+    ctx.closePath();
+    ctx.fillStyle = `hsl(${145 + tier * .45}  ${29 + light * 8}% ${12 + light * 17}%)`;
+    ctx.fill();
+    ctx.strokeStyle = `rgba(134,190,143,${.10 + light * .14})`;
+    ctx.lineWidth = Math.max(.5, scale * 1.1); ctx.stroke();
+    if (tier % 2 === 0) {
+      ctx.beginPath(); ctx.moveTo(start.x, start.y);
+      ctx.quadraticCurveTo(mid.x, mid.y - spread * .5, tip.x, tip.y);
+      ctx.strokeStyle = `rgba(156,209,159,${.08 + light * .13})`;
+      ctx.stroke();
+    }
+  }
+  function drawTree(time) {
+    const center = project(0, -2.26, 0);
+    glow(center.x, center.y - 215 * scale, 300 * scale, 'rgba(50,119,83,ALPHA)', .22);
+    glow(center.x, center.y + 12 * scale, 200 * scale, 'rgba(102,194,122,ALPHA)', lightsOn ? .32 : .12);
+    ctx.beginPath(); ctx.ellipse(center.x, center.y + 14 * scale, 136 * scale, 15 * scale, 0, 0, Math.PI * 2);
+    ctx.fillStyle = lightsOn ? 'rgba(211,186,117,.17)' : 'rgba(103,141,112,.12)'; ctx.fill();
+    ctx.fillStyle = '#503d2b'; ctx.fillRect(center.x - 9 * scale, center.y - 9 * scale, 18 * scale, 41 * scale);
+
+    const rightEdge = [], leftEdge = [];
+    for (let tier = 11; tier >= 0; tier--) {
+      const y = -1.97 + tier * .35, radius = 1.51 * (1 - tier / 12) ** .82;
+      rightEdge.push(project(radius * .62, y + .13, 0), project(radius * 1.02, y - .26, 0));
+      leftEdge.push(project(-radius * .62, y + .13, 0), project(-radius * 1.02, y - .26, 0));
+    }
+    ctx.beginPath();
+    const apex = project(0, 2.19, 0); ctx.moveTo(apex.x, apex.y);
+    for (const point of rightEdge) ctx.lineTo(point.x, point.y);
+    for (const point of leftEdge.reverse()) ctx.lineTo(point.x, point.y);
+    ctx.closePath();
+    const foliage = ctx.createLinearGradient(center.x - 190 * scale, 0, center.x + 190 * scale, 0);
+    foliage.addColorStop(0, '#102e27'); foliage.addColorStop(.45, '#1c4b36'); foliage.addColorStop(1, '#12382c');
+    ctx.fillStyle = foliage; ctx.fill();
+
+    const branches = [];
+    for (let tier = 0; tier < 12; tier++) {
+      const y = -1.97 + tier * .35, radius = 1.51 * (1 - tier / 12) ** .82;
+      for (let i = 0; i < 13; i++) {
+        const angle = i / 13 * Math.PI * 2 + tier * .31;
+        branches.push({ y, radius, angle, tier, depth: Math.sin(angle + rotation) });
+      }
+    }
+    branches.sort((a, b) => a.depth - b.depth || a.tier - b.tier);
+    for (const branch of branches) drawBranch(0, branch.y, 0, branch.radius, branch.angle, branch.tier);
+
+    for (const needle of needles) {
+      const point = project(needle.x, needle.y, needle.z);
+      const brightness = Math.max(0, (point.z + 1.2) / 2.5);
+      ctx.fillStyle = `rgba(169,219,170,${.09 + brightness * .32})`;
+      ctx.fillRect(point.x, point.y, needle.size * scale, needle.size * scale * 1.6);
+    }
+
+    // A strand of gold follows the surface of the tree as it turns.
+    ctx.beginPath();
+    for (let i = 0; i <= 280; i++) {
+      const u = i / 280, angle = u * Math.PI * 15 + .2, radius = (1 - u) * 1.45;
+      const point = project(Math.cos(angle) * radius, -2.18 + u * 4.35, Math.sin(angle) * radius);
+      i ? ctx.lineTo(point.x, point.y) : ctx.moveTo(point.x, point.y);
+    }
+    ctx.strokeStyle = lightsOn ? 'rgba(245,208,130,.68)' : 'rgba(165,142,90,.25)';
+    ctx.lineWidth = Math.max(1, 1.65 * scale); ctx.stroke();
+
+    for (const ornament of ornaments) {
+      const point = project(ornament.x, ornament.y, ornament.z);
+      const pulse = .78 + .22 * Math.sin(time * .0028 + ornament.phase);
+      const radius = (3.1 + (point.z > 0 ? .9 : 0)) * scale;
+      if (lightsOn) {
+        glow(point.x, point.y, 24 * scale, 'rgba(255,206,117,ALPHA)', (.45 + flash * .23) * pulse);
+        ctx.save(); ctx.shadowColor = ornament.color; ctx.shadowBlur = 18 * scale;
+      }
+      ctx.beginPath(); ctx.arc(point.x, point.y, radius * (lightsOn ? 1.22 : 1), 0, Math.PI * 2);
+      ctx.fillStyle = lightsOn ? ornament.color : 'rgba(174,136,87,.68)'; ctx.fill();
+      if (lightsOn) { ctx.restore(); ctx.beginPath(); ctx.arc(point.x - radius * .25, point.y - radius * .25, radius * .25, 0, Math.PI * 2); ctx.fillStyle = '#fffbea'; ctx.fill(); }
+    }
+
+    const star = project(0, 2.36, 0);
+    if (lightsOn) glow(star.x, star.y, 83 * scale, 'rgba(255,216,135,ALPHA)', .57 + flash * .22);
+    ctx.save(); ctx.translate(star.x, star.y); ctx.scale(scale, scale);
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const angle = -Math.PI / 2 + i * Math.PI / 5, radius = i % 2 ? 10 : 24;
+      i ? ctx.lineTo(Math.cos(angle) * radius, Math.sin(angle) * radius) : ctx.moveTo(Math.cos(angle) * radius, Math.sin(angle) * radius);
+    }
+    ctx.closePath(); ctx.fillStyle = lightsOn ? '#fff0bb' : '#b49763';
+    ctx.shadowColor = '#ffe2a0'; ctx.shadowBlur = lightsOn ? 26 : 3; ctx.fill(); ctx.restore();
+  }
+  function draw(time) {
+    requestAnimationFrame(draw);
+    if (time - lastFrame < 30) return;
+    const delta = Math.min(60, time - lastFrame); lastFrame = time;
+    ctx.clearRect(0, 0, width, height);
+    const centerX = width * (width < 700 ? .5 : .56), centerY = height * .53;
+    glow(centerX, centerY, Math.min(width, height) * .42, 'rgba(63,130,88,ALPHA)', lightsOn ? .21 : .11);
+    drawTree(time);
+    for (const flake of snow) {
+      flake.y += flake.speed * delta; flake.x += flake.drift * delta;
+      if (flake.y > 1.03) { flake.y = -.03; flake.x = Math.random(); }
+      if (flake.x > 1.02) flake.x = -.02; if (flake.x < -.02) flake.x = 1.02;
+      ctx.beginPath(); ctx.arc(flake.x * width, flake.y * height, flake.r, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(238,243,228,.67)'; ctx.fill();
+    }
+    flash *= .93;
+  }
+  requestAnimationFrame(draw);
+
+  function loadScript(url) {
+    return new Promise((resolve, reject) => {
+      const script = document.createElement('script'); script.src = url; script.async = true;
+      const timeout = setTimeout(() => { script.remove(); reject(new Error('手势模型加载超时')); }, 12000);
+      script.onload = () => { clearTimeout(timeout); resolve(); };
+      script.onerror = () => { clearTimeout(timeout); script.remove(); reject(new Error('手势模型下载失败')); };
+      document.head.appendChild(script);
+    });
+  }
+  async function startGesture() {
+    if (!navigator.mediaDevices?.getUserMedia) throw new Error('此浏览器不支持摄像头访问');
+    cameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
+    video = document.createElement('video'); video.className = 'camera-preview visible'; video.autoplay = true; video.muted = true; video.playsInline = true;
+    video.srcObject = cameraStream; document.body.appendChild(video); await video.play();
+    let assetRoot = new URL('vendor/mediapipe-hands/', document.baseURI).href;
+    if (!window.Hands) {
+      try { await loadScript(assetRoot + 'hands.js'); }
+      catch {
+        assetRoot = 'https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1646424915/';
+        try { await loadScript(assetRoot + 'hands.js'); }
+        catch {
+          assetRoot = 'https://unpkg.com/@mediapipe/hands@0.4.1646424915/';
+          await loadScript(assetRoot + 'hands.js');
+        }
+      }
+    }
+    hands = new window.Hands({ locateFile: file => assetRoot + file });
+    hands.setOptions({ maxNumHands: 1, modelComplexity: 0, minDetectionConfidence: .55, minTrackingConfidence: .5 });
+    hands.onResults(result => {
+      const hand = result.multiHandLandmarks?.[0];
+      if (hand) {
+        const x = hand[9].x;
+        if (handX !== null && !dragging) rotation += Math.max(-.17, Math.min(.17, (handX - x) * 5));
+        handX = x;
+        if (!handSeen) { handSeen = true; status('已识别手掌 · 左右移动来旋转', true); }
+      } else {
+        handX = null;
+        if (handSeen) { handSeen = false; status('摄像头已连接 · 请将手掌放入画面', true); }
+      }
+    });
+    gestureRunning = true; handSeen = false;
+    gestureBtn.innerHTML = '<span class="icon">✋</span>关闭手势'; gestureBtn.classList.add('active');
+    status('摄像头已连接 · 请将手掌放入画面', true);
+    notify('请把手掌放入右上角的摄像头画面');
+    const detect = async () => {
+      if (!gestureRunning) return;
+      try { if (video.readyState >= 2) await hands.send({ image: video }); }
+      catch (error) { console.error(error); status('手势识别中断，请重新开启', false); stopGesture(); return; }
+      if (gestureRunning) setTimeout(detect, 75);
+    };
+    detect();
+  }
+  function stopGesture() {
+    gestureRunning = false; handX = null; handSeen = false;
+    cameraStream?.getTracks().forEach(track => track.stop()); cameraStream = null;
+    if (video) { video.remove(); video = null; }
+    hands?.close(); hands = null;
+    gestureBtn.innerHTML = '<span class="icon">✋</span>开启手势'; gestureBtn.classList.remove('active');
+    gestureBtn.disabled = false;
+  }
+  gestureBtn.onclick = async () => {
+    if (gestureRunning) { stopGesture(); status(micRunning ? '麦克风已连接 · 对麦克风吹气' : '手势已关闭', micRunning); return; }
+    gestureBtn.disabled = true; gestureBtn.innerHTML = '<span class="icon">…</span>连接中';
+    try { await startGesture(); } catch (error) { console.error(error); stopGesture(); status(error.message || '手势连接失败', false); notify(error.message || '请检查摄像头权限和网络'); }
+    gestureBtn.disabled = false;
+  };
+
+  async function startMic() {
+    if (!navigator.mediaDevices?.getUserMedia) throw new Error('此浏览器不支持麦克风访问');
+    micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)(); await audioCtx.resume();
+    analyser = audioCtx.createAnalyser(); analyser.fftSize = 2048; analyser.smoothingTimeConstant = .45;
+    audioCtx.createMediaStreamSource(micStream).connect(analyser);
+    timeData = new Uint8Array(analyser.fftSize); frequencyData = new Uint8Array(analyser.frequencyBinCount);
+    noiseFloor = .008; highFloor = 10; blowFrames = 0; lastBlow = performance.now(); micRunning = true;
+    micBtn.innerHTML = '<span class="icon">◖</span>关闭吹气'; micBtn.classList.add('active');
+    status('麦克风已连接 · 对麦克风吹气', true); notify('对麦克风持续吹气约半秒，灯光就会切换');
+  }
+  function stopMic() {
+    micRunning = false; micStream?.getTracks().forEach(track => track.stop()); micStream = null;
+    audioCtx?.close(); audioCtx = null; analyser = null;
+    micBtn.innerHTML = '<span class="icon">◖</span>开启吹气'; micBtn.classList.remove('active'); micBtn.disabled = false;
+    soundLabel.textContent = 'SOUND ON · BLOW TO GLOW';
+  }
+  micBtn.onclick = async () => {
+    if (micRunning) { stopMic(); status(gestureRunning ? '摄像头已连接 · 请将手掌放入画面' : '吹气已关闭', gestureRunning); return; }
+    micBtn.disabled = true; micBtn.innerHTML = '<span class="icon">…</span>连接中';
+    try { await startMic(); } catch (error) { console.error(error); stopMic(); status(error.message || '麦克风连接失败', false); notify(error.message || '请检查麦克风权限'); }
+    micBtn.disabled = false;
+  };
+  function listen() {
+    requestAnimationFrame(listen);
+    if (!micRunning || !analyser) return;
+    analyser.getByteTimeDomainData(timeData); analyser.getByteFrequencyData(frequencyData);
+    let square = 0; for (const sample of timeData) { const value = (sample - 128) / 128; square += value * value; }
+    const rms = Math.sqrt(square / timeData.length);
+    const low = Math.round(1700 * analyser.fftSize / audioCtx.sampleRate);
+    const high = Math.min(frequencyData.length, Math.round(6200 * analyser.fftSize / audioCtx.sampleRate));
+    let hiss = 0; for (let i = low; i < high; i++) hiss += frequencyData[i]; hiss /= Math.max(1, high - low);
+    const blowing = rms > Math.max(.025, noiseFloor * 2.15) && hiss > Math.max(12, highFloor * 1.35);
+    blowFrames = blowing ? blowFrames + 1 : 0;
+    const now = performance.now();
+    if (blowFrames >= 9 && now - lastBlow > 1600) {
+      setLights(!lightsOn, '吹气'); lastBlow = now; blowFrames = 0;
+      status('已检测到吹气 · 灯光已切换', true);
+    }
+    if (!blowing) { noiseFloor = noiseFloor * .992 + rms * .008; highFloor = highFloor * .992 + hiss * .008; }
+    soundLabel.textContent = `MIC ${Math.min(99, Math.round(rms * 900))}% · ${blowing ? '检测到气流' : '对麦克风吹气'}`;
+  }
+  requestAnimationFrame(listen);
+})();
+
+</script>
+</body>
+</html>
